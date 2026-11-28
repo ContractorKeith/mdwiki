@@ -12,7 +12,6 @@ test('npm pack builds an executable from a clean unbuilt source tree', async (t)
   for (const name of ['src', 'package.json', 'tsconfig.json', 'tsconfig.build.json', 'README.md', 'LICENSE', 'docs', 'examples']) {
     await cp(join(root, name), join(scratch, name), { recursive: true });
   }
-  // Reuse installed compiler dependencies; the source copy deliberately has no dist.
   await symlink(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   const packed = spawnSync('npm', ['pack', '--json', '--pack-destination', scratch], {
     cwd: scratch, encoding: 'utf8', timeout: 30_000,

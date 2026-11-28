@@ -24,7 +24,6 @@ async function fixture(t) {
   await initVault({ vault: root });
   return { scratch, root, vault: await selectVault({ vault: root }, true) };
 }
-// Include bytes, permissions, identity, size and timestamps of every fixture entry.
 async function snapshot(root) {
   const result = {};
   async function walk(path) {
@@ -186,7 +185,6 @@ async function peerSession(t, root) {
 
 test('MCP previews do not mutate startup state; writes share envelopes and report post-publication index failure', async t => {
   const { root, scratch } = await fixture(t);
-  // Persisted external cache may vanish before a preview-only process starts.
   const second = join(scratch, 'second');
   const external = join(scratch, 'external');
   await mkdir(second);
@@ -216,7 +214,6 @@ test('MCP previews do not mutate startup state; writes share envelopes and repor
   assert.equal(failed.data.content_version, (await call('read', { path: 'new.md' })).data.content_version);
   assert.ok((await readFile(join(second, 'new.md'), 'utf8')).endsWith('published'));
   peer.child.stdin.end(); assert.equal((await peer.closed).code, 0); peer.assertClean();
-  // CLI has the same partial-success result and exit 6.
   await writeFile(join(root, 'note.md'), 'original');
   await mkdir(join(root, '.mdwiki/index.sqlite'));
   const process = start(t, ['--vault', root, 'append', 'note.md', '--file', '-', '--json'], scratch);
@@ -249,7 +246,6 @@ test('live mutation coordinator is never stolen; process death releases it witho
   assert.equal(signal.toString(), 'locked\n');
   const lockPath = join(root, '.mdwiki/mutations.sqlite');
   const identity = await lstat(lockPath);
-  // A separate SQLite contender with timeout=0 proves the live inode is locked.
   const { DatabaseSync } = await import('node:sqlite');
   const contender = new DatabaseSync(lockPath);
   try { assert.throws(() => contender.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE'), /locked/); }
@@ -278,7 +274,6 @@ test('bounds cover input bytes, resulting adopted note, invalid Unicode and full
   const result = await run(t, ['--vault', root, 'write', 'x.md', '--file', invalid, '--json'], scratch);
   assert.equal(result.code, 2); assert.equal(JSON.parse(result.stdout).error.code, 'INVALID_UTF8');
   const { peer, call } = await peerSession(t, root);
-  // >10 MiB on the wire, but <10 MiB body bytes: exercises SDK framing headroom.
   const large = '\\'.repeat(5 * 1024 * 1024 + 1);
   const response = await call('write', { path: '../big.md', content: large, dry_run: true });
   assert.equal(response.error.code, 'VALIDATION_ERROR');
@@ -399,7 +394,6 @@ test('a paused real mutation excludes a different-cache contender and the retry 
   const second = await selectVault({ vault: root, indexDir: join(scratch, 'cache-two') }, true);
   const { DatabaseSync } = await import('node:sqlite');
   const exec = DatabaseSync.prototype.exec;
-  // Replace only wait duration, so contention is a deterministic immediate error.
   const mock = t.mock.method(DatabaseSync.prototype, 'exec', function (sql) {
     return exec.call(this, sql.replace('busy_timeout=5000', 'busy_timeout=0'));
   });

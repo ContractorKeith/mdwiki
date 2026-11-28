@@ -22,8 +22,6 @@ export interface SyncReport {
 export type IndexInput = { full?: boolean | undefined; search?: SearchInput; backlinks?: BacklinksInput };
 
 async function reconcile(vault: Vault, db: DatabaseSync, full: boolean) {
-  // Complete discovery before starting a batch. Traversal failures must never
-  // publish an empty/partial successful rebuild.
   const discovered = await scan(vault);
   const old = new Map(db.prepare('SELECT path, version FROM notes').all().map((row) => [row.path as string, row.version as string]));
   const oldFailures = JSON.stringify(db.prepare('SELECT * FROM failures ORDER BY path').all());
@@ -45,8 +43,6 @@ async function reconcile(vault: Vault, db: DatabaseSync, full: boolean) {
       try {
         try { raw = await readRawNote(vault, path); }
         catch (error) {
-          // Atomic publication can replace an open inode. Retry once through all
-          // path/read checks; persistent conflicts still exclude the note below.
           if (!(error instanceof AppError) || error.code !== 'CONFLICT') throw error;
           raw = await readRawNote(vault, path);
         }
@@ -91,7 +87,6 @@ async function reconcile(vault: Vault, db: DatabaseSync, full: boolean) {
   } catch (error) { db.exec('ROLLBACK'); throw error; }
 }
 export async function indexed(vault: Vault, input: IndexInput = {}, committed?: (report: SyncReport) => void) {
-  // Validate before creating or changing any cache files.
   if (input.search) compileQuery(input.search.query);
   if (input.backlinks) { notePath(input.backlinks.path); await exactNote(vault.root, input.backlinks.path, vault.indexDir); }
   await bindCache(vault);

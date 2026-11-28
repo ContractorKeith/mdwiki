@@ -104,7 +104,6 @@ function parse(args: string[]) {
     ...(options['--index-dir'] === undefined ? {} : { indexDir: options['--index-dir'] }) };
   return { command: requested ?? original, selection, input, file: options['--file'] };
 }
-// Read file/stdin incrementally; reject oversize/invalid UTF-8 without truncation.
 async function inputFile(file: string) {
   const handle = file === '-' ? undefined : await open(file, 'r');
   const stream = handle ? handle.createReadStream({ autoClose: false }) : process.stdin;

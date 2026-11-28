@@ -7,8 +7,6 @@ import { performance } from 'node:perf_hooks';
 import { initVault, selectVault } from '../dist/core/vault.js';
 import { operate } from '../dist/operations.js';
 
-// Fresh processes make peak RSS comparable across operations. All search timings
-// include mandatory reconciliation; this is the current user-visible latency.
 if (process.argv[2] === '--worker') {
   const [, , , vault, indexDir, operation] = process.argv;
   const selected = await selectVault({ vault, indexDir });
@@ -35,7 +33,7 @@ if (process.argv[2] === '--worker') {
         await writeFile(join(folder, `note-${String(note).padStart(3, '0')}.md`), content);
       }
     }
-    assert.ok(bytes < 20 * 1024 * 1024); // Leaves ample room for SQLite below 100 MiB.
+    assert.ok(bytes < 20 * 1024 * 1024);
     await initVault({ vault, indexDir });
     function measure(operation) {
       const child = spawnSync(process.execPath, [import.meta.filename, '--worker', vault, indexDir, operation], { encoding: 'utf8', timeout: 120_000, maxBuffer: 1024 * 1024 });
@@ -48,7 +46,6 @@ if (process.argv[2] === '--worker') {
     const cold = measure('reindex');
     const unchanged = measure('reindex');
     const search = measure('search');
-    // Bound total generated files, including SQLite and its coordinator.
     const { readdir, stat } = await import('node:fs/promises');
     async function size(path) {
       let total = 0;

@@ -4,7 +4,6 @@ import { safeFile, safeLocation } from './paths.js';
 import { validateVault, type Vault } from './vault.js';
 import { AppError } from '../output.js';
 
-// All cache artifacts are fixed names; never erase a caller-supplied directory.
 export async function cacheFile(vault: Vault, name: string) {
   await validateVault(vault);
   await safeLocation(vault.indexDir);
@@ -20,7 +19,6 @@ export async function cacheFile(vault: Vault, name: string) {
 }
 export async function publishCache(vault: Vault, staging: string) {
   const destination = await cacheFile(vault, 'index.sqlite');
-  // Caller holds the coordinator transaction, and has closed every data connection.
   for (const suffix of ['-wal', '-shm', '-journal']) await rm(destination + suffix, { force: true });
   await rename(await cacheFile(vault, staging), destination);
 }

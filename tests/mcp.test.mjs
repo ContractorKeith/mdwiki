@@ -42,7 +42,6 @@ test('real MCP initializes, lists exactly M4 tools, rejects unknown tools and ha
   assert.ok(invalid.error);
   const method = await peer.request(6, 'not/a/method');
   assert.equal(method.error.code, -32601);
-  // EOF only after every expected reply; no sleeps or early stdin closure.
   peer.child.stdin.end();
   const result = await peer.closed;
   assert.equal(result.code, 0);
@@ -135,7 +134,6 @@ test('M1 tools share envelopes, preserve content and validate invalid arguments 
 
 test('SDK scalar params are diagnosed while subsequent valid envelopes remain usable', async (t) => {
   const { peer } = await session(t);
-  // No response is promised for malformed protocol envelopes; only wait for ping.
   peer.send({ jsonrpc: '2.0', id: 50, method: 'tools/list', params: 42 });
   assert.deepEqual((await peer.request(51, 'ping')).result, {});
   peer.child.stdin.end();

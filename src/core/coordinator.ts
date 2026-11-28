@@ -3,8 +3,6 @@ import { cacheFile } from './cache.js';
 import type { Vault } from './vault.js';
 import { AppError } from '../output.js';
 
-// Stable SQLite inodes release transactions on process death. Never unlink a
-// coordinator or its sidecars while any cooperating process may be using it.
 const queues = new Map<string, Promise<unknown>>();
 export async function coordinate<T>(vault: Vault, name: string, action: () => Promise<T>): Promise<T> {
   const key = vault.indexDir + '/' + name;

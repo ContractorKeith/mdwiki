@@ -20,8 +20,6 @@ export function validateContent(text: string) {
   if (Buffer.byteLength(text) > NOTE_LIMIT) throw new AppError('SIZE_LIMIT', 'Input and resulting note must each be at most 10 MiB.');
 }
 
-// Pin observed directories and the target, and require physical spelling even on
-// insensitive filesystems. Missing preview parents are validated without mkdir.
 async function destination(vault: Vault, path: string, createParents: boolean) {
   await validateVault(vault);
   const chain: { path: string; dev: number; ino: number }[] = [];
@@ -59,7 +57,6 @@ export async function mutate(vault: Vault, input: MutationInput, append = false,
   validateContent(input.content);
   let published: MutationResult | undefined;
   const action = async (): Promise<MutationResult> => {
-    // Validate before any parent creation. A replacement never creates parents.
     const initial = await destination(vault, input.path, false);
     const replacing = input.expected_version !== undefined;
     if (!append && !replacing && initial.state) throw new AppError('CONFLICT', 'Exclusive creation requires a missing target.', 4);
@@ -75,7 +72,6 @@ export async function mutate(vault: Vault, input: MutationInput, append = false,
     if (input.dry_run) return { ...result, diff: { before: old?.content ?? '', after: content } };
     await recheck(vault, initial.chain);
     const target = await destination(vault, input.path, !append && !replacing);
-    // Temporary names are hidden, exclusive, owned by this invocation only.
     const temporary = join(dirname(target.absolute), `.mdwiki-write-${randomUUID()}.tmp`);
     let owned = false;
     try {
@@ -100,7 +96,6 @@ export async function mutate(vault: Vault, input: MutationInput, append = false,
         published = result;
       } else {
         if (latest.state) throw new AppError('CONFLICT', 'Target appeared before exclusive publication.', 4);
-        // link() is atomic and refuses existing paths, including dangling symlinks.
         await link(temporary, target.absolute).catch((error: NodeJS.ErrnoException) => {
           if (error.code === 'EEXIST') throw new AppError('CONFLICT', 'Target appeared before exclusive publication.', 4);
           throw error;
@@ -111,19 +106,15 @@ export async function mutate(vault: Vault, input: MutationInput, append = false,
       return result;
     } finally {
       if (owned) {
-        // Do not follow a swapped parent to remove an unrelated file.
         await recheck(vault, target.chain);
         await unlink(temporary);
       }
     }
   };
   if (input.dry_run) return action();
-  // Lock ordering: mutation transaction ends before application index work.
-  // The vault-local coordinator is independent of --index-dir.
   try {
     return await coordinate({ ...vault, indexDir: join(vault.root, '.mdwiki') }, 'mutations.sqlite', action);
   } catch (error) {
-    // Publication cannot be rolled back by a later cleanup/coordination error.
     if (published) return { ...published, publication_warning: 'File published, but mutation cleanup or coordinator finalization failed. Inspect owned temporary files after stopping writers; do not retry append.' };
     throw error;
   }

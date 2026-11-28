@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Disposable example; TMPDIR may point at an owned workspace filesystem directory.
 set -euo pipefail
 mdwiki_bin="${MDWIKI_BIN:-mdwiki}"
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/mdwiki-example-XXXXXXXX")"

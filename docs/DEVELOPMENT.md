@@ -9,7 +9,9 @@ enforced by package engines and the acceptance script; .nvmrc pins CI to 26.13.0
 Run `npm ci`, then `bash scripts/accept.sh`. The latter runs, in order:
 
 1. `npm run typecheck`: strict TypeScript, including dependency declarations.
-2. `npm run lint`: ESLint over source, tests and scripts.
+2. `npm run lint`: ESLint over source, tests and scripts, including the local
+   `mdwiki/no-comments` ratchet; then `npm run comments -- --check` for shell scripts.
+   `npm run comments` lists remaining comments; `-- --update-baseline` lowers the baseline.
 3. `npm run build`: compiled ESM JavaScript in dist, including the executable.
 4. `npm test`: CLI/MCP subprocess scenarios and SQLite integration tests.
 5. `npm run test:installed`: npm pack, isolated global-prefix install, then the

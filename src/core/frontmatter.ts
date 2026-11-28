@@ -2,7 +2,6 @@ import { isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml';
 import type { Diagnostic } from '../output.js';
 
 type Value = string | number | boolean | null | Value[] | { [key: string]: Value };
-// Extract a heading without interpreting fenced code or YAML as a title.
 export function firstHeading(body: string) {
   let fence: string | undefined;
   let previous = '';
@@ -15,7 +14,6 @@ export function firstHeading(body: string) {
       continue;
     }
     if (!comment && marker) { fence = marker; previous = ''; continue; }
-    // Comment markers inside fenced code are literal; elsewhere omit comment text.
     let visible = '';
     while (line) {
       const delimiter = comment ? '-->' : '<!--';
@@ -36,7 +34,6 @@ export function firstHeading(body: string) {
   }
   return undefined;
 }
-// The document retains tokens/comments; public JSON represents unsafe integers lexically.
 export function frontmatter(content: string, path: string) {
   const diagnostics: Diagnostic[] = [];
   const scalars: string[] = [];
@@ -98,8 +95,6 @@ export function frontmatter(content: string, path: string) {
       };
       if (!isMap(doc.contents)) throw new Error('Frontmatter must be a mapping.');
       metadata = convert(doc.contents, 0) as { [key: string]: Value };
-      // Validate original YAML scalar types independently of JSON conversion.
-      // Conversion above has already rejected cyclic/excessive alias expansion.
       const resolved = (node: unknown): unknown => isAlias(node) ? resolved(node.resolve(doc)) : node;
       const stringNode = (node: unknown) => {
         const value = resolved(node);

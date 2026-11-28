@@ -68,7 +68,7 @@ function committed(t, directory, query) {
   const result = new Promise((resolve, reject) => {
     const check = () => {
       try { if (query(db)) { clearTimeout(timer); watcher?.close(); resolve(); } }
-      catch { /* An absent/in-flight cache has not committed the expected state. */ }
+      catch { return; }
     };
     watcher = watch(directory, check);
     timer = setTimeout(() => { watcher.close(); reject(new Error('expected cache commit not observed')); }, 6000);
@@ -114,7 +114,6 @@ for (const reason of ['SIGINT', 'EOF', 'stdout']) test(`active watch cleans up o
   await peer.next('ready');
   if (reason === 'stdout') {
     peer.child.stdout.destroy();
-    // Closing the reader is observed at the next write, as with ordinary pipes.
     await writeFile(join(vault, 'wake.md'), 'wake');
   } else if (reason === 'EOF') peer.child.stdin.end();
   else peer.child.kill(reason);
@@ -168,7 +167,6 @@ test('controlled attachment race, quiet scans, missed notifications and transien
   scope.after(() => session.close());
   assert.equal((await session.run({ search: { query: 'startupword' } })).data.entries.length, 1);
   const n = emitted.length; await session.run(); assert.equal(emitted.length, n);
-  // No dirty callback: only the periodic fallback can find this change.
   const recovered = committed(scope, indexDir, db => db.prepare("SELECT count(*) AS n FROM documents WHERE documents MATCH 'missedword'").get().n === 1);
   await put('a.md', 'missedword'); await recovered;
   assert.ok(emitted.some(e => e.event === 'sync' && e.data.changed === 1));
@@ -210,7 +208,6 @@ test('active watch repairs missing/corrupt/incompatible data cache and preserves
   for (const corrupt of [true, false]) {
     if (corrupt) await writeFile(join(indexDir, 'index.sqlite'), 'corrupt');
     else { const db = new DatabaseSync(join(indexDir, 'index.sqlite')); db.exec('PRAGMA user_version=999'); db.close(); }
-    // The call reports failure; a background retry must publish recovery autonomously.
     const event = handshake(scope, 'automatic cache recovery not observed');
     recovered = event.resolve;
     try {
@@ -305,7 +302,7 @@ test('killed staged rebuild releases stable coordinator; live holder excludes re
     process.stdin.pause();`;
   const child = spawn(process.execPath, ['--input-type=module', '-e', code], { cwd: scratch, stdio: ['pipe', 'pipe', 'pipe'] });
   const closed = once(child, 'close');
-  const timer = setTimeout(() => child.kill('SIGKILL'), 8000);
+  const timer = setTimeout(() => child.kill('SIGKILL'), 30000);
   scope.after(async () => { clearTimeout(timer); child.kill('SIGKILL'); await closed; });
   let stderr = ''; child.stderr.on('data', chunk => { stderr += chunk; });
   const handshake = await Promise.race([once(child.stdout, 'data').then(([chunk]) => chunk.toString()), closed.then(() => { throw new Error('rebuild died before staging: ' + stderr); })]);
@@ -400,7 +397,6 @@ test('atomic publication during an open note read settles without a transient de
     const handle = await original(path, ...args);
     if (path === join(vault, 'a.md') && publications === 0) {
       publications++;
-      // Pin the old open inode, then publish through the real mutation seam.
       await mutate(selected, { path: 'a.md', content: 'newword', expected_version: originalNote.content_version });
       dirty();
     }

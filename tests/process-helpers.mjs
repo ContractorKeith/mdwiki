@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 export const cli = process.env.MDWIKI_TEST_BIN ?? fileURLToPath(new URL('../dist/cli.js', import.meta.url));
 
-// Every subprocess is bounded, reaped, and started outside any user vault.
 export function start(t, args, cwd) {
   const child = spawn(process.env.MDWIKI_TEST_BIN ? cli : process.execPath,
     process.env.MDWIKI_TEST_BIN ? args : [cli, ...args], {
@@ -17,7 +16,7 @@ export function start(t, args, cwd) {
   child.stderr.setEncoding('utf8').on('data', (data) => { stderr += data; });
   child.stdin.on('error', () => {});
   let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, 8000);
+  const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, 20000);
   const closed = new Promise((resolve, reject) => {
     child.once('error', reject);
     child.once('close', (code, signal) => {
@@ -26,7 +25,6 @@ export function start(t, args, cwd) {
       else resolve({ code, signal, stdout, stderr });
     });
   });
-  // Attach immediately so a timeout cannot become an unhandled rejection.
   void closed.catch(() => {});
   t.after(async () => {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');

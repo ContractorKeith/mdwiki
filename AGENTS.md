@@ -20,6 +20,7 @@ See `docs/DEVELOPMENT.md` for individual commands and dependency rationale.
 - `docs/PLAN.md` — milestones, dependencies, status and release gate.
 - `docs/features/v0.1/SPEC.md` — canonical product and interface contracts.
 - `.agents/skills/verification-env/SKILL.md` — isolated verification environment.
+- `docs/adr/` — decision records; the only place for why-not-obvious notes.
 - Central worklog: `~/Projects/worklog/projects/mdwiki.md` on Linux.
 
 ## Conventions & Gotchas
@@ -33,6 +34,9 @@ See `docs/DEVELOPMENT.md` for individual commands and dependency rationale.
 - Preserve custom YAML and comments. Indexing never rewrites note files.
 - Native filesystem comparison differs on APFS; test Unicode/case behavior.
 - Do not promise atomic compare-and-swap with noncooperating external editors.
+- No code comments (docs/adr/0009, lint `mdwiki/no-comments`, ratcheted by
+  `comment-baseline.json`). Decisions go in `docs/adr/`, shortcuts in issues;
+  `.agents/skills/delete-comment/` repeats the cleanup.
 - Commits: `<type>: <description>`, ContractorKeith only, no AI attribution.
 
 ## Tracking and execution
