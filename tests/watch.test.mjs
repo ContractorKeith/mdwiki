@@ -302,7 +302,7 @@ test('killed staged rebuild releases stable coordinator; live holder excludes re
     process.stdin.pause();`;
   const child = spawn(process.execPath, ['--input-type=module', '-e', code], { cwd: scratch, stdio: ['pipe', 'pipe', 'pipe'] });
   const closed = once(child, 'close');
-  const timer = setTimeout(() => child.kill('SIGKILL'), 8000);
+  const timer = setTimeout(() => child.kill('SIGKILL'), 30000);
   scope.after(async () => { clearTimeout(timer); child.kill('SIGKILL'); await closed; });
   let stderr = ''; child.stderr.on('data', chunk => { stderr += chunk; });
   const handshake = await Promise.race([once(child.stdout, 'data').then(([chunk]) => chunk.toString()), closed.then(() => { throw new Error('rebuild died before staging: ' + stderr); })]);

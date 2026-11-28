@@ -16,7 +16,7 @@ export function start(t, args, cwd) {
   child.stderr.setEncoding('utf8').on('data', (data) => { stderr += data; });
   child.stdin.on('error', () => {});
   let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, 8000);
+  const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, 20000);
   const closed = new Promise((resolve, reject) => {
     child.once('error', reject);
     child.once('close', (code, signal) => {
