@@ -4,6 +4,43 @@ import { notePath } from './paths.js';
 
 export interface Occurrence { target: string; fragment: string; embed: boolean; offset: number; line: number; column: number; context: string }
 export interface LinkNote { path: string; aliases: string[] }
+const LINK_CHUNK = 32 * 1024;
+const OPEN_LIMIT = 256 * 1024;
+const boundary = /\n[ \t]*\r?\n(?=[^ \t\r\n])/g;
+function nextBoundary(body: string, from: number) {
+  if (from >= body.length) return body.length;
+  boundary.lastIndex = from;
+  const match = boundary.exec(body);
+  return match ? match.index + match[0].length : body.length;
+}
+function excludedRanges(body: string) {
+  const excluded: [number, number][] = [];
+  let start = 0;
+  while (start < body.length) {
+    let end = nextBoundary(body, start + LINK_CHUNK);
+    for (;;) {
+      const chunk = body.slice(start, end);
+      if (!chunk.includes('[[') && !/```|~~~|</.test(chunk)) break;
+      const last = end < body.length;
+      const tree = fromMarkdown(last ? chunk + 'x\n' : chunk);
+      const open = last && tree.children.at(-1)!.position!.start.offset! < chunk.length;
+      if (open && end - start < OPEN_LIMIT) { end = nextBoundary(body, end + (end - start)); continue; }
+      const visit = (node: Nodes) => {
+        if (node.position!.start.offset! >= chunk.length) return;
+        const from = start + node.position!.start.offset!, to = start + Math.min(node.position!.end.offset!, chunk.length);
+        if (['code', 'inlineCode'].includes(node.type)) excluded.push([from, to]);
+        else if (node.type === 'html') {
+          for (const comment of body.slice(from, to).matchAll(/<!--[\s\S]*?(?:-->|$)/g)) excluded.push([from + comment.index, from + comment.index + comment[0].length]);
+        } else if ('children' in node) for (const child of node.children) visit(child);
+      };
+      visit(tree);
+      if (open) { excluded.push([end, body.length]); end = body.length; }
+      break;
+    }
+    start = end;
+  }
+  return excluded;
+}
 export function parseLinks(content: string): Occurrence[] {
   if (!content.includes('[[')) return [];
   const text = content.replace(/^\uFEFF/, ' ');
@@ -15,19 +52,7 @@ export function parseLinks(content: string): Occurrence[] {
     start = match ? match.index + match[0].length : text.length;
   }
   const body = text.slice(start);
-  const excluded: [number, number][] = [];
-  const visit = (node: Nodes) => {
-    if (['code', 'inlineCode'].includes(node.type)) {
-      excluded.push([node.position!.start.offset!, node.position!.end.offset!]);
-    } else if (node.type === 'html') {
-      const source = body.slice(node.position!.start.offset!, node.position!.end.offset!);
-      for (const comment of source.matchAll(/<!--[\s\S]*?(?:-->|$)/g)) {
-        const at = node.position!.start.offset! + comment.index;
-        excluded.push([at, at + comment[0].length]);
-      }
-    } else if ('children' in node) for (const child of node.children) visit(child);
-  };
-  visit(fromMarkdown(body));
+  const excluded = excludedRanges(body);
   let visible = ''; let cursor = 0;
   for (const [a, b] of excluded) { visible += body.slice(cursor, a) + ' '.repeat(b - a); cursor = b; }
   visible += body.slice(cursor);
