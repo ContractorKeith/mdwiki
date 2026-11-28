@@ -14,6 +14,14 @@ import { bindCache } from '../core/vault.js';
 import { compileQuery, searchCache, type SearchInput } from './search.js';
 
 export class DataCacheError extends AppError {}
+export class RequestError extends AppError {}
+async function request<T>(work: () => T | Promise<T>): Promise<T> {
+  try { return await work(); }
+  catch (error) {
+    if (error instanceof AppError && !(error instanceof DataCacheError)) throw new RequestError(error.code, error.message, error.exit);
+    throw error;
+  }
+}
 
 export interface SyncReport {
   vault: string; generation: string; added: number; changed: number; removed: number; unchanged: number;
@@ -87,8 +95,9 @@ async function reconcile(vault: Vault, db: DatabaseSync, full: boolean) {
   } catch (error) { db.exec('ROLLBACK'); throw error; }
 }
 export async function indexed(vault: Vault, input: IndexInput = {}, committed?: (report: SyncReport) => void) {
-  if (input.search) compileQuery(input.search.query);
-  if (input.backlinks) { notePath(input.backlinks.path); await exactNote(vault.root, input.backlinks.path, vault.indexDir); }
+  const { search, backlinks } = input;
+  if (search) await request(() => compileQuery(search.query));
+  if (backlinks) await request(() => { notePath(backlinks.path); return exactNote(vault.root, backlinks.path, vault.indexDir); });
   await bindCache(vault);
   return coordinate(vault, 'coordinator.sqlite', async () => {
     const staging = `rebuild-${randomUUID()}.sqlite`;
@@ -106,8 +115,9 @@ export async function indexed(vault: Vault, input: IndexInput = {}, committed?: 
       }
       const generation = db.prepare('SELECT generation FROM state').get()!.generation as string;
       committed?.({ vault: vault.root, generation, ...counts, updated, diagnostics });
-      if (input.backlinks) return success(backlinksCache(db, vault.root, input.backlinks), diagnostics);
-      return input.search ? success(searchCache(db, vault.root, input.search), diagnostics)
+      const open = db;
+      if (backlinks) return success(await request(() => backlinksCache(open, vault.root, backlinks)), diagnostics);
+      return search ? success(await request(() => searchCache(open, vault.root, search)), diagnostics)
         : success({ vault: vault.root, index_dir: vault.indexDir,
           generation, ...counts }, diagnostics);
     } finally {

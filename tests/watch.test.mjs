@@ -450,3 +450,20 @@ test('repeated replacement conflicts stay bounded, exclude stale data and report
   assert.deepEqual(recovered.data.entries.map(e => e.path), ['a.md']);
   assert.equal(recovered.degraded, false);
 });
+
+test('caller errors never count toward the fatal watch failure limit', async t => {
+  const { scope, selected, vault, put } = await fixture(t);
+  await put('a.md', 'word');
+  await fs.symlink(join(vault, 'a.md'), join(vault, 'link.md'));
+  const emitted = [];
+  const session = new WatchSession(selected, { interval: 60000,
+    attach: async () => ({ close() {} }), emit: e => emitted.push(e) });
+  scope.after(() => session.close());
+  await session.run();
+  const requests = [{ search: { query: '"unclosed' } }, { search: { query: 'word', cursor: 'bogus' } },
+    { backlinks: { path: 'missing.md' } }, { backlinks: { path: 'a.md', cursor: 'bogus' } },
+    { backlinks: { path: 'link.md' } }, { backlinks: { path: 'link.md' } }, { backlinks: { path: 'link.md' } }];
+  for (const input of requests) await assert.rejects(() => session.run(input), e => ['VALIDATION_ERROR', 'NOT_FOUND', 'UNSAFE_PATH'].includes(e.code));
+  assert.deepEqual(emitted.filter(e => e.event === 'error' || e.data.attempt), []);
+  assert.equal((await session.run({ search: { query: 'word' } })).data.entries.length, 1);
+});

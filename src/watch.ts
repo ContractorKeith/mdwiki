@@ -1,7 +1,7 @@
 import type { FSWatcher } from 'node:fs';
 import { attach } from './core/watch.js';
 import type { Vault } from './core/vault.js';
-import { DataCacheError, indexed, type IndexInput, type SyncReport } from './index/cache.js';
+import { DataCacheError, RequestError, indexed, type IndexInput, type SyncReport } from './index/cache.js';
 import { AppError, errorResult, type Diagnostic } from './output.js';
 
 export interface WatchEvent {
@@ -115,7 +115,7 @@ export class WatchSession {
         return result;
       } catch (error) {
         if (this.stopped) throw error;
-        if (error instanceof AppError && (error.code === 'VALIDATION_ERROR' || (error.code === 'NOT_FOUND' && input.backlinks))) throw error;
+        if (error instanceof RequestError) throw error;
         const failure = errorResult(error).error;
         this.failures++;
         if (this.failures >= 3) {
