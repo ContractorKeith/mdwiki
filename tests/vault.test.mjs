@@ -142,7 +142,7 @@ test('raw reads preserve BOM/CRLF and hash bytes; UTF-8, size and YAML failures 
     quoted: '123', date: '2026-11-02', nested: { a: [1, false] } });
   assert.equal(result.degraded, false);
   for (const yaml of ['a: [', 'a: 1\na: 2', '1: foo', 'a: !custom foo', 'a: .nan', 'a: .inf', '- sequence',
-    'a: &a [*a]', 'a: ' + '['.repeat(51) + '0' + ']'.repeat(51),
+    'a: &a [*a]', 'tags: &t [*t]', 'aliases: &s [*s]', 'a: ' + '['.repeat(51) + '0' + ']'.repeat(51),
     'a: &a 1\nb: [' + Array(101).fill('*a').join(',') + ']']) {
     const content = `---\n${yaml}\n---\nbody`;
     await writeFile(join(vault, 'bad.md'), content);
@@ -221,6 +221,10 @@ test('read title uses valid metadata, then the first body heading outside code, 
     ['<!--\n# Hidden comment\n-->\n# Visible title\n', 'Visible title'],
     ['<!-- unclosed\n# Hidden\n', 'title'],
     ['```\n<!--\n```\n# Visible\n', 'Visible'],
+    ['# Title <!-- note -->\n', 'Title'],
+    ['# **Bold** <b>raw</b>\n', '**Bold** <b>raw</b>'],
+    ['> # Quoted\n\n# Real\n', 'Real'],
+    ['~~~~\n# Code\n~~~\n# Still code\n~~~~\nSetext after fence\n---\n', 'Setext after fence'],
   ];
   for (const [content, title] of cases) {
     await writeFile(join(vault, 'title.md'), content);
