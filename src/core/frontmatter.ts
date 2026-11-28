@@ -3,14 +3,23 @@ import { isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml';
 import type { Diagnostic } from '../output.js';
 
 type Value = string | number | boolean | null | Value[] | { [key: string]: Value };
-export function firstHeading(body: string) {
-  for (const node of fromMarkdown(body).children) {
+const TITLE_SCAN = 64 * 1024;
+const candidate = /^ {0,3}(?:#{1,6}(?:[ \t\r]|$)|(?:=+|-+)[ \t\r]*$)/m;
+function headingIn(text: string) {
+  for (const node of fromMarkdown(text).children) {
     if (node.type !== 'heading') continue;
     const title = node.children.filter((child) => child.type !== 'html' || !child.value.startsWith('<!--'))
-      .map((child) => body.slice(child.position!.start.offset!, child.position!.end.offset!)).join('').trim();
+      .map((child) => text.slice(child.position!.start.offset!, child.position!.end.offset!)).join('').trim();
     if (title) return title;
   }
   return undefined;
+}
+export function firstHeading(body: string) {
+  const window = body.length > TITLE_SCAN ? body.slice(0, body.lastIndexOf('\n', TITLE_SCAN) + 1) : body;
+  const found = candidate.exec(window);
+  if (!found) return undefined;
+  const end = window.indexOf('\n', found.index);
+  return headingIn(end < 0 ? window : window.slice(0, end + 1)) ?? headingIn(window);
 }
 export function frontmatter(content: string, path: string) {
   const diagnostics: Diagnostic[] = [];

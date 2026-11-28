@@ -225,6 +225,10 @@ test('read title uses valid metadata, then the first body heading outside code, 
     ['# **Bold** <b>raw</b>\n', '**Bold** <b>raw</b>'],
     ['> # Quoted\n\n# Real\n', 'Real'],
     ['~~~~\n# Code\n~~~\n# Still code\n~~~~\nSetext after fence\n---\n', 'Setext after fence'],
+    ['Setext CRLF\r\n===\r\n', 'Setext CRLF'],
+    ['---\n\nNot setext\n\n# After rule\n', 'After rule'],
+    ['text\n'.repeat(20000) + '# Too deep\n', 'title'],
+    ['# Big\n' + 'Paragraph with [[link]] and *emphasis*.\n\n'.repeat(240000), 'Big'],
   ];
   for (const [content, title] of cases) {
     await writeFile(join(vault, 'title.md'), content);
