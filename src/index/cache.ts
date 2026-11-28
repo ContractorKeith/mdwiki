@@ -99,19 +99,19 @@ export async function indexed(vault: Vault, input: IndexInput = {}, committed?: 
   if (search) await request(() => compileQuery(search.query));
   if (backlinks) await request(() => { notePath(backlinks.path); return exactNote(vault.root, backlinks.path, vault.indexDir); });
   await bindCache(vault);
-  return coordinate(vault, 'coordinator.sqlite', async () => {
+  return coordinate(vault, 'coordinator.sqlite', async (lock) => {
     const staging = `rebuild-${randomUUID()}.sqlite`;
     let db: DatabaseSync | undefined;
     try {
       const filename = await cacheFile(vault, input.full ? staging : 'index.sqlite');
-      try { db = openCache(filename, vault.root); }
+      try { db = openCache(lock, filename, vault.root); }
       catch { throw new DataCacheError('OPERATIONAL_ERROR', `Cannot open data cache ${filename}; run mdwiki --vault '${vault.root.replaceAll("'", "'\\''")}' --index-dir '${vault.indexDir.replaceAll("'", "'\\''")}' reindex --full.`, 5); }
       const { counts, diagnostics, updated } = await reconcile(vault, db, input.full ?? false);
       if (input.full) {
         db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
         db.close(); db = undefined;
-        await publishCache(vault, staging);
-        db = openCache(await cacheFile(vault, 'index.sqlite'), vault.root);
+        await publishCache(lock, vault, staging);
+        db = openCache(lock, await cacheFile(vault, 'index.sqlite'), vault.root);
       }
       const generation = db.prepare('SELECT generation FROM state').get()!.generation as string;
       committed?.({ vault: vault.root, generation, ...counts, updated, diagnostics });

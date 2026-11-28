@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { safeFile, safeLocation } from './paths.js';
 import { validateVault, type Vault } from './vault.js';
 import { AppError } from '../output.js';
+import type { Coordinated } from './coordinator.js';
 
 export async function cacheFile(vault: Vault, name: string) {
   await validateVault(vault);
@@ -17,7 +18,7 @@ export async function cacheFile(vault: Vault, name: string) {
   }
   return path;
 }
-export async function publishCache(vault: Vault, staging: string) {
+export async function publishCache(_lock: Coordinated, vault: Vault, staging: string) {
   const destination = await cacheFile(vault, 'index.sqlite');
   for (const suffix of ['-wal', '-shm', '-journal']) await rm(destination + suffix, { force: true });
   await rename(await cacheFile(vault, staging), destination);
