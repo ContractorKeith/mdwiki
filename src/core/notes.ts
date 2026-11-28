@@ -85,7 +85,15 @@ export async function treeNotes(vault: Vault, args: { depth?: unknown; limit?: u
   const truncated = visible.length > limit || visible.length < all.length;
   return success({ entries: visible.slice(0, limit), depth, limit, truncated, generation }, [], truncated);
 }
-export async function readRawNote(vault: Vault, path: unknown) {
+export async function readRawNote(vault: Vault, path: unknown, attempts = 3) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await readRawOnce(vault, path); }
+    catch (error) {
+      if (attempt >= attempts || !(error instanceof AppError) || error.code !== 'CONFLICT') throw error;
+    }
+  }
+}
+async function readRawOnce(vault: Vault, path: unknown) {
   const validate = async () => {
     await validateVault(vault);
     return exactNote(vault.root, path, vault.indexDir);

@@ -439,7 +439,7 @@ test('repeated replacement conflicts stay bounded, exclude stale data and report
   syncBuiltinESMExports();
   try {
     const result = await session.run({ search: { query: 'stalecontent' } });
-    assert.equal(replacements, 2);
+    assert.equal(replacements, 3);
     assert.deepEqual(result.data.entries, []);
     assert.equal(result.degraded, true);
     assert.equal(result.diagnostics[0].path, 'a.md');
@@ -482,4 +482,31 @@ test('start settles reported startup failures and surfaces ones that bypass even
     emit: () => { throw broken; }, attach: async () => { throw new Error('boom'); } });
   scope.after(() => silent.close('test', false));
   await assert.rejects(() => silent.start(), error => error === broken);
+});
+
+test('two back-to-back replacements during a read still index the settled note', async t => {
+  const { scope, selected, vault, put } = await fixture(t);
+  await put('a.md', 'firstcontent');
+  const session = new WatchSession(selected, { interval: 60000, attach: async () => ({ close() {} }) });
+  scope.after(() => session.close());
+  await session.run();
+  const original = fs.open;
+  let replacements = 0;
+  const mock = t.mock.method(fs, 'open', async (path, ...args) => {
+    const handle = await original(path, ...args);
+    if (path === join(vault, 'a.md') && replacements < 2) {
+      replacements++;
+      const temporary = join(vault, '.replacement');
+      await writeFile(temporary, 'settledcontent');
+      await rename(temporary, path);
+    }
+    return handle;
+  });
+  syncBuiltinESMExports();
+  try {
+    const result = await session.run({ search: { query: 'settledcontent' } });
+    assert.equal(replacements, 2);
+    assert.deepEqual(result.data.entries.map(e => e.path), ['a.md']);
+    assert.equal(result.degraded, false);
+  } finally { mock.mock.restore(); syncBuiltinESMExports(); }
 });
