@@ -249,3 +249,21 @@ test('managed YAML types are checked before unsafe integer JSON conversion, incl
   assert.equal(quoted.degraded, false);
   assert.equal(quoted.data.title, '9007199254740993');
 });
+
+test('cache locations canonicalize root-owned system symlinks and refuse user symlinks', async (t) => {
+  const { safeLocation } = await import(pathToFileURL(join(core, 'core/paths.js')));
+  const { scratch } = await fixture(t);
+  const entries = await fs.readdir('/');
+  let system;
+  for (const name of entries) {
+    const state = await fs.lstat(join('/', name)).catch(() => undefined);
+    if (state?.isSymbolicLink() && state.uid === 0) { system = name; break; }
+  }
+  if (system && process.getuid?.() !== 0) {
+    const below = join('/', system, 'mdwiki-absent-cache');
+    assert.equal(await safeLocation(below), join(await realpath(join('/', system)), 'mdwiki-absent-cache'));
+  }
+  await mkdir(join(scratch, 'real'));
+  await symlink(join(scratch, 'real'), join(scratch, 'user-link'));
+  await rejects(() => safeLocation(join(scratch, 'user-link', 'cache')), 'UNSAFE_PATH');
+});

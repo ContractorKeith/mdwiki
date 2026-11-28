@@ -26,16 +26,15 @@ export async function vaultRoot(path: string) {
 }
 export async function safeLocation(path: string) {
   let absolute = resolve(path);
-  if (process.platform === 'darwin') {
-    for (const ancestor of ['/var', '/tmp']) {
-      if (absolute.startsWith(ancestor + '/')) absolute = (await realpath(ancestor)) + absolute.slice(ancestor.length);
-    }
-  }
   let current = parse(absolute).root;
   for (const part of absolute.slice(current.length).split('/').filter(Boolean)) {
     current = join(current, part);
     const state = await exists(current);
-    if (state && (!state.isDirectory() || state.isSymbolicLink())) {
+    if (state?.isSymbolicLink() && state.uid === 0) {
+      const target = await realpath(current);
+      absolute = target + absolute.slice(current.length);
+      current = target;
+    } else if (state && (!state.isDirectory() || state.isSymbolicLink())) {
       throw new AppError('UNSAFE_PATH', 'Metadata/cache directories must not contain symlinks or files.');
     }
   }
