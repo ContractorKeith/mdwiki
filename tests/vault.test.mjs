@@ -261,7 +261,7 @@ test('cache locations canonicalize root-owned system symlinks and refuse user sy
   let system;
   for (const name of entries) {
     const state = await fs.lstat(join('/', name)).catch(() => undefined);
-    if (state?.isSymbolicLink() && state.uid === 0) { system = name; break; }
+    if (state?.isSymbolicLink() && state.uid === 0 && (await fs.stat(join('/', name)).catch(() => undefined))?.isDirectory()) { system = name; break; }
   }
   if (system && process.getuid?.() !== 0) {
     const below = join('/', system, 'mdwiki-absent-cache');
@@ -270,4 +270,6 @@ test('cache locations canonicalize root-owned system symlinks and refuse user sy
   await mkdir(join(scratch, 'real'));
   await symlink(join(scratch, 'real'), join(scratch, 'user-link'));
   await rejects(() => safeLocation(join(scratch, 'user-link', 'cache')), 'UNSAFE_PATH');
+  const dangling = entries.find((name) => name === '.VolumeIcon.icns');
+  if (dangling) await rejects(() => safeLocation(join('/', dangling, 'cache')), 'UNSAFE_PATH');
 });

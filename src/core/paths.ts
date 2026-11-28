@@ -31,7 +31,7 @@ export async function safeLocation(path: string) {
     current = join(current, part);
     const state = await exists(current);
     if (state?.isSymbolicLink() && state.uid === 0) {
-      const target = await realpath(current);
+      const target = await realpath(current).catch(() => { throw new AppError('UNSAFE_PATH', 'Metadata/cache path contains a broken system symlink.'); });
       absolute = target + absolute.slice(current.length);
       current = target;
     } else if (state && (!state.isDirectory() || state.isSymbolicLink())) {
