@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
+import type { Coordinated } from '../core/coordinator.js';
 
 export const schemaVersion = 3;
 const definitions = {
@@ -11,7 +12,7 @@ const definitions = {
   documents: 'CREATE VIRTUAL TABLE documents USING fts5(title, path, body, metadata)',
 };
 const normalized = (sql: string) => sql.replace(/\s+/g, '').toLowerCase();
-export function openCache(filename: string, vault: string): DatabaseSync {
+export function openCache(_lock: Coordinated, filename: string, vault: string): DatabaseSync {
   const db = new DatabaseSync(filename);
   try {
     db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL');

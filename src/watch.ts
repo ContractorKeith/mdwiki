@@ -1,7 +1,7 @@
 import type { FSWatcher } from 'node:fs';
 import { attach } from './core/watch.js';
 import type { Vault } from './core/vault.js';
-import { DataCacheError, indexed, type IndexInput, type SyncReport } from './index/cache.js';
+import { DataCacheError, RequestError, indexed, type IndexInput, type SyncReport } from './index/cache.js';
 import { AppError, errorResult, type Diagnostic } from './output.js';
 
 export interface WatchEvent {
@@ -29,6 +29,7 @@ export class WatchSession {
   private background = false;
   private watcherFailure: Error | undefined;
   private lastDiagnostics = '';
+  private reported = new WeakSet<object>();
 
   constructor(private vault: Vault, private options: Options = {}) {}
 
@@ -85,6 +86,10 @@ export class WatchSession {
     this.lastDiagnostics = signature;
   };
   run(input: IndexInput = {}): ReturnType<typeof indexed> { return this.reconcile(input, false); }
+  async start() {
+    try { await this.run(); }
+    catch (error) { if (!this.stopped && !(error instanceof Object && this.reported.has(error))) throw error; }
+  }
 
   private reconcile(input: IndexInput, recover: boolean): ReturnType<typeof indexed> {
     this.revision++;
@@ -115,17 +120,19 @@ export class WatchSession {
         return result;
       } catch (error) {
         if (this.stopped) throw error;
-        if (error instanceof AppError && (error.code === 'VALIDATION_ERROR' || (error.code === 'NOT_FOUND' && input.backlinks))) throw error;
+        if (error instanceof RequestError) throw error;
         const failure = errorResult(error).error;
         this.failures++;
         if (this.failures >= 3) {
           this.fatal = new AppError(failure.code, `${failure.message} Watching stopped after three consecutive failures; repair the cause and restart this process.`, 5);
           this.resources();
           this.emit('error', { code: this.fatal.code, message: this.fatal.message }, [], true);
+          this.reported.add(this.fatal);
         } else {
           this.emit('diagnostic', { ...failure, retry: true, attempt: this.failures, retry_ms: 250 * 2 ** (this.failures - 1) }, [failure]);
           this.schedule(250 * 2 ** (this.failures - 1));
         }
+        if (error instanceof Object) this.reported.add(error);
         throw error;
       }
     });

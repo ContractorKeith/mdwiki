@@ -3,8 +3,10 @@ import { cacheFile } from './cache.js';
 import type { Vault } from './vault.js';
 import { AppError } from '../output.js';
 
+declare const held: unique symbol;
+export interface Coordinated { readonly [held]: string }
 const queues = new Map<string, Promise<unknown>>();
-export async function coordinate<T>(vault: Vault, name: string, action: () => Promise<T>): Promise<T> {
+export async function coordinate<T>(vault: Vault, name: string, action: (lock: Coordinated) => Promise<T>): Promise<T> {
   const key = vault.indexDir + '/' + name;
   const previous = queues.get(key) ?? Promise.resolve();
   const next = previous.catch(() => {}).then(async () => {
@@ -16,7 +18,7 @@ export async function coordinate<T>(vault: Vault, name: string, action: () => Pr
       const rows = lock.prepare('SELECT vault FROM binding').all();
       if (!rows.length) lock.prepare('INSERT INTO binding VALUES (?)').run(vault.root);
       else if (rows.length !== 1 || rows[0]!.vault !== vault.root) throw new AppError('CONFLICT', 'Coordinator belongs to another vault.', 4);
-      const result = await action();
+      const result = await action({ coordinator: key } as unknown as Coordinated);
       lock.exec('COMMIT');
       return result;
     } catch (error) {

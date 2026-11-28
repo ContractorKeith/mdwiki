@@ -62,13 +62,17 @@ function handshake(t, description) {
   void promise.catch(() => {});
   return { promise, resolve };
 }
+const settling = new Set([5, 6, 11, 14, 26]);
+const uncommitted = error => error?.code === 'ERR_SQLITE_ERROR'
+  && (settling.has(error.errcode) || /no such table/.test(error.message));
 function committed(t, directory, query) {
   let watcher, timer;
   const db = new DatabaseSync(join(directory, 'index.sqlite'), { readOnly: true });
   const result = new Promise((resolve, reject) => {
+    const settle = (error) => { clearTimeout(timer); watcher?.close(); if (error) reject(error); else resolve(); };
     const check = () => {
-      try { if (query(db)) { clearTimeout(timer); watcher?.close(); resolve(); } }
-      catch { return; }
+      try { if (query(db)) settle(); }
+      catch (error) { if (!uncommitted(error)) settle(error); }
     };
     watcher = watch(directory, check);
     timer = setTimeout(() => { watcher.close(); reject(new Error('expected cache commit not observed')); }, 6000);
@@ -439,7 +443,7 @@ test('repeated replacement conflicts stay bounded, exclude stale data and report
   syncBuiltinESMExports();
   try {
     const result = await session.run({ search: { query: 'stalecontent' } });
-    assert.equal(replacements, 2);
+    assert.equal(replacements, 3);
     assert.deepEqual(result.data.entries, []);
     assert.equal(result.degraded, true);
     assert.equal(result.diagnostics[0].path, 'a.md');
@@ -449,4 +453,74 @@ test('repeated replacement conflicts stay bounded, exclude stale data and report
   const recovered = await session.run({ search: { query: 'currentcontent' } });
   assert.deepEqual(recovered.data.entries.map(e => e.path), ['a.md']);
   assert.equal(recovered.degraded, false);
+});
+
+test('caller errors never count toward the fatal watch failure limit', async t => {
+  const { scope, selected, vault, put } = await fixture(t);
+  await put('a.md', 'word');
+  await fs.symlink(join(vault, 'a.md'), join(vault, 'link.md'));
+  const emitted = [];
+  const session = new WatchSession(selected, { interval: 60000,
+    attach: async () => ({ close() {} }), emit: e => emitted.push(e) });
+  scope.after(() => session.close());
+  await session.run();
+  const requests = [{ search: { query: '"unclosed' } }, { search: { query: 'word', cursor: 'bogus' } },
+    { backlinks: { path: 'missing.md' } }, { backlinks: { path: 'a.md', cursor: 'bogus' } },
+    { backlinks: { path: 'link.md' } }, { backlinks: { path: 'link.md' } }, { backlinks: { path: 'link.md' } }];
+  for (const input of requests) await assert.rejects(() => session.run(input), e => ['VALIDATION_ERROR', 'NOT_FOUND', 'UNSAFE_PATH'].includes(e.code));
+  assert.deepEqual(emitted.filter(e => e.event === 'error' || e.data.attempt), []);
+  assert.equal((await session.run({ search: { query: 'word' } })).data.entries.length, 1);
+});
+
+test('start settles reported startup failures and surfaces ones that bypass events', async t => {
+  const { scope, selected } = await fixture(t);
+  const emitted = [];
+  let attempts = 0;
+  const flaky = new WatchSession(selected, { interval: 60000, emit: e => emitted.push(e),
+    attach: async () => { if (attempts++ === 0) throw new Error('boom'); return { close() {} }; } });
+  scope.after(() => flaky.close());
+  await flaky.start();
+  assert.equal(emitted[0].data.code, 'WATCH_UNAVAILABLE'); assert.equal(emitted[0].data.attempt, 1);
+  const broken = new Error('output closed');
+  const silent = new WatchSession(selected, { interval: 60000,
+    emit: () => { throw broken; }, attach: async () => { throw new Error('boom'); } });
+  scope.after(() => silent.close('test', false));
+  await assert.rejects(() => silent.start(), error => error === broken);
+});
+
+test('two back-to-back replacements during a read still index the settled note', async t => {
+  const { scope, selected, vault, put } = await fixture(t);
+  await put('a.md', 'firstcontent');
+  const session = new WatchSession(selected, { interval: 60000, attach: async () => ({ close() {} }) });
+  scope.after(() => session.close());
+  await session.run();
+  const original = fs.open;
+  let replacements = 0;
+  const mock = t.mock.method(fs, 'open', async (path, ...args) => {
+    const handle = await original(path, ...args);
+    if (path === join(vault, 'a.md') && replacements < 2) {
+      replacements++;
+      const temporary = join(vault, '.replacement');
+      await writeFile(temporary, 'settledcontent');
+      await rename(temporary, path);
+    }
+    return handle;
+  });
+  syncBuiltinESMExports();
+  try {
+    const result = await session.run({ search: { query: 'settledcontent' } });
+    assert.equal(replacements, 2);
+    assert.deepEqual(result.data.entries.map(e => e.path), ['a.md']);
+    assert.equal(result.degraded, false);
+  } finally { mock.mock.restore(); syncBuiltinESMExports(); }
+});
+
+test('cache commit poller fails fast on unexpected query errors', async t => {
+  const { scope, indexDir, selected } = await fixture(t);
+  const { indexed } = await import(pathToFileURL(join(core, 'index/cache.js')));
+  await indexed(selected);
+  const started = Date.now();
+  await assert.rejects(committed(scope, indexDir, db => db.prepare('SELEC 1').get()), /syntax error/);
+  await assert.rejects(committed(scope, indexDir, () => { throw new TypeError('broken query'); }), /broken query/);
+  assert.ok(Date.now() - started < 2000);
 });

@@ -142,7 +142,7 @@ test('raw reads preserve BOM/CRLF and hash bytes; UTF-8, size and YAML failures 
     quoted: '123', date: '2026-11-02', nested: { a: [1, false] } });
   assert.equal(result.degraded, false);
   for (const yaml of ['a: [', 'a: 1\na: 2', '1: foo', 'a: !custom foo', 'a: .nan', 'a: .inf', '- sequence',
-    'a: &a [*a]', 'a: ' + '['.repeat(51) + '0' + ']'.repeat(51),
+    'a: &a [*a]', 'tags: &t [*t]', 'aliases: &s [*s]', 'a: ' + '['.repeat(51) + '0' + ']'.repeat(51),
     'a: &a 1\nb: [' + Array(101).fill('*a').join(',') + ']']) {
     const content = `---\n${yaml}\n---\nbody`;
     await writeFile(join(vault, 'bad.md'), content);
@@ -221,6 +221,14 @@ test('read title uses valid metadata, then the first body heading outside code, 
     ['<!--\n# Hidden comment\n-->\n# Visible title\n', 'Visible title'],
     ['<!-- unclosed\n# Hidden\n', 'title'],
     ['```\n<!--\n```\n# Visible\n', 'Visible'],
+    ['# Title <!-- note -->\n', 'Title'],
+    ['# **Bold** <b>raw</b>\n', '**Bold** <b>raw</b>'],
+    ['> # Quoted\n\n# Real\n', 'Real'],
+    ['~~~~\n# Code\n~~~\n# Still code\n~~~~\nSetext after fence\n---\n', 'Setext after fence'],
+    ['Setext CRLF\r\n===\r\n', 'Setext CRLF'],
+    ['---\n\nNot setext\n\n# After rule\n', 'After rule'],
+    ['text\n'.repeat(20000) + '# Too deep\n', 'title'],
+    ['# Big\n' + 'Paragraph with [[link]] and *emphasis*.\n\n'.repeat(240000), 'Big'],
   ];
   for (const [content, title] of cases) {
     await writeFile(join(vault, 'title.md'), content);
@@ -244,4 +252,24 @@ test('managed YAML types are checked before unsafe integer JSON conversion, incl
   const quoted = await readNote(selected, 'types.md');
   assert.equal(quoted.degraded, false);
   assert.equal(quoted.data.title, '9007199254740993');
+});
+
+test('cache locations canonicalize root-owned system symlinks and refuse user symlinks', async (t) => {
+  const { safeLocation } = await import(pathToFileURL(join(core, 'core/paths.js')));
+  const { scratch } = await fixture(t);
+  const entries = await fs.readdir('/');
+  let system;
+  for (const name of entries) {
+    const state = await fs.lstat(join('/', name)).catch(() => undefined);
+    if (state?.isSymbolicLink() && state.uid === 0 && (await fs.stat(join('/', name)).catch(() => undefined))?.isDirectory()) { system = name; break; }
+  }
+  if (system && process.getuid?.() !== 0) {
+    const below = join('/', system, 'mdwiki-absent-cache');
+    assert.equal(await safeLocation(below), join(await realpath(join('/', system)), 'mdwiki-absent-cache'));
+  }
+  await mkdir(join(scratch, 'real'));
+  await symlink(join(scratch, 'real'), join(scratch, 'user-link'));
+  await rejects(() => safeLocation(join(scratch, 'user-link', 'cache')), 'UNSAFE_PATH');
+  const dangling = entries.find((name) => name === '.VolumeIcon.icns');
+  if (dangling) await rejects(() => safeLocation(join('/', dangling, 'cache')), 'UNSAFE_PATH');
 });

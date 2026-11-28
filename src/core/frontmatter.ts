@@ -1,38 +1,25 @@
+import { fromMarkdown } from 'mdast-util-from-markdown';
 import { isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml';
 import type { Diagnostic } from '../output.js';
 
 type Value = string | number | boolean | null | Value[] | { [key: string]: Value };
-export function firstHeading(body: string) {
-  let fence: string | undefined;
-  let previous = '';
-  let comment = false;
-  for (let line of body.split(/\r?\n/)) {
-    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence) {
-      if (marker && marker[0] === fence[0] && marker.length >= fence.length
-        && /^ {0,3}(?:`+|~+)[ \t]*$/.test(line)) fence = undefined;
-      continue;
-    }
-    if (!comment && marker) { fence = marker; previous = ''; continue; }
-    let visible = '';
-    while (line) {
-      const delimiter = comment ? '-->' : '<!--';
-      const at = line.indexOf(delimiter);
-      if (at < 0) { if (!comment) visible += line; break; }
-      if (!comment) visible += line.slice(0, at);
-      line = line.slice(at + delimiter.length);
-      comment = !comment;
-    }
-    line = visible;
-    const heading = /^ {0,3}#{1,6}[ \t]+([^\r\n]+)$/.exec(line)?.[1];
-    if (heading) {
-      const title = heading.replace(/[ \t]+#+[ \t]*$/, '').trim();
-      if (title) return title;
-    }
-    if (previous && /^ {0,3}(?:=+|-+)[ \t]*$/.test(line)) return previous;
-    previous = line.trim();
+const TITLE_SCAN = 64 * 1024;
+const candidate = /^ {0,3}(?:#{1,6}(?:[ \t\r]|$)|(?:=+|-+)[ \t\r]*$)/m;
+function headingIn(text: string) {
+  for (const node of fromMarkdown(text).children) {
+    if (node.type !== 'heading') continue;
+    const title = node.children.filter((child) => child.type !== 'html' || !child.value.startsWith('<!--'))
+      .map((child) => text.slice(child.position!.start.offset!, child.position!.end.offset!)).join('').trim();
+    if (title) return title;
   }
   return undefined;
+}
+export function firstHeading(body: string) {
+  const window = body.length > TITLE_SCAN ? body.slice(0, body.lastIndexOf('\n', TITLE_SCAN) + 1) : body;
+  const found = candidate.exec(window);
+  if (!found) return undefined;
+  const end = window.indexOf('\n', found.index);
+  return headingIn(end < 0 ? window : window.slice(0, end + 1)) ?? headingIn(window);
 }
 export function frontmatter(content: string, path: string) {
   const diagnostics: Diagnostic[] = [];
@@ -95,7 +82,7 @@ export function frontmatter(content: string, path: string) {
       };
       if (!isMap(doc.contents)) throw new Error('Frontmatter must be a mapping.');
       metadata = convert(doc.contents, 0) as { [key: string]: Value };
-      const resolved = (node: unknown): unknown => isAlias(node) ? resolved(node.resolve(doc)) : node;
+      const resolved = (node: unknown): unknown => isAlias(node) ? node.resolve(doc) : node;
       const stringNode = (node: unknown) => {
         const value = resolved(node);
         return isScalar(value) && typeof value.value === 'string';

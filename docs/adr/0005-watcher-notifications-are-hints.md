@@ -10,3 +10,8 @@ work can be queued before the OS notification arrives. Node's recursive watcher
 would otherwise install watches on symlink targets, so symlinked path components
 are ignored before descent and parents are rechecked on later notifications;
 paths that vanish or cannot be read still trigger reconciliation.
+
+Startup failures that the lifecycle has already reported as events are settled
+by `start()`; a failure that bypassed the event stream stops the watcher and
+surfaces as an error with exit 5. Caller errors (`RequestError`: bad queries,
+cursors or backlinks targets) never count toward the three-failure stop.

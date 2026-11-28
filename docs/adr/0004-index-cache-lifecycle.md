@@ -16,3 +16,7 @@ Lock ordering is fixed: a mutation's transaction ends before any index work
 starts. Mutations coordinate through `.mdwiki/mutations.sqlite` in the vault
 itself, independent of `--index-dir`, so every writer to one vault serializes
 regardless of where its index lives.
+
+Only code holding the lock can open or publish the data cache: `coordinate()`
+hands its action a `Coordinated` token that `openCache` and `publishCache`
+require, so the precondition is checked by the type system.

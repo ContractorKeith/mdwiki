@@ -198,3 +198,21 @@ test('unreadable target and source remove stale graph results and recover on rec
   } finally { mock.mock.restore(); syncBuiltinESMExports(); }
   assert.equal((await backlinks('Target.md')).data.entries.length, 1);
 });
+
+test('link parsing keeps code exclusions across chunk boundaries and bounded memory', async () => {
+  const { parseLinks } = await load('core/links.js');
+  const filler = 'Plain filler paragraph without links.\n\n'.repeat(1000);
+  const fenced = filler + '```\n' + '[[inside]]\n\n'.repeat(4000) + '```\n\n[[after]]\n';
+  assert.deepEqual(parseLinks(fenced).map((o) => o.target), ['after']);
+  const comment = filler + '<!--\n' + '[[hidden]]\n\n'.repeat(4000) + '-->\n\n[[shown]]\n';
+  assert.deepEqual(parseLinks(comment).map((o) => o.target), ['shown']);
+  const unclosed = filler + '~~~\n' + 'code line\n\n'.repeat(30000) + '[[never]]\n';
+  assert.deepEqual(parseLinks(unclosed), []);
+  const { spawnSync } = await import('node:child_process');
+  const script = `const { parseLinks } = await import(${JSON.stringify(pathToFileURL(join(core, 'core/links.js')).href)});
+    const body = 'Some paragraph text with [[link]] and *emphasis*.\\n\\n'.repeat(20000);
+    process.stdout.write(String(parseLinks(body).length));`;
+  const child = spawnSync(process.execPath, ['--max-old-space-size=96', '--input-type=module', '-e', script], { encoding: 'utf8', timeout: 60_000 });
+  assert.equal(child.status, 0, child.stderr);
+  assert.equal(child.stdout, '20000');
+});
