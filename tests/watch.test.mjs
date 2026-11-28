@@ -467,3 +467,19 @@ test('caller errors never count toward the fatal watch failure limit', async t =
   assert.deepEqual(emitted.filter(e => e.event === 'error' || e.data.attempt), []);
   assert.equal((await session.run({ search: { query: 'word' } })).data.entries.length, 1);
 });
+
+test('start settles reported startup failures and surfaces ones that bypass events', async t => {
+  const { scope, selected } = await fixture(t);
+  const emitted = [];
+  let attempts = 0;
+  const flaky = new WatchSession(selected, { interval: 60000, emit: e => emitted.push(e),
+    attach: async () => { if (attempts++ === 0) throw new Error('boom'); return { close() {} }; } });
+  scope.after(() => flaky.close());
+  await flaky.start();
+  assert.equal(emitted[0].data.code, 'WATCH_UNAVAILABLE'); assert.equal(emitted[0].data.attempt, 1);
+  const broken = new Error('output closed');
+  const silent = new WatchSession(selected, { interval: 60000,
+    emit: () => { throw broken; }, attach: async () => { throw new Error('boom'); } });
+  scope.after(() => silent.close('test', false));
+  await assert.rejects(() => silent.start(), error => error === broken);
+});
