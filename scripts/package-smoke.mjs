@@ -67,7 +67,6 @@ try {
       return { name: pkg.name, version: pkg.version, license: pkg.license };
     });
   assert.ok(!installedDependencies.some(pkg => ['eslint', 'typescript', 'typescript-eslint'].includes(pkg.name)));
-  // Exclude user/global npm binary directories during application exercises.
   const runtimeBin = join(scratch, 'runtime-bin');
   mkdirSync(runtimeBin);
   symlinkSync(process.execPath, join(runtimeBin, 'node'));

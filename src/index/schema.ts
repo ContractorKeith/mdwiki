@@ -11,7 +11,6 @@ const definitions = {
   documents: 'CREATE VIRTUAL TABLE documents USING fts5(title, path, body, metadata)',
 };
 const normalized = (sql: string) => sql.replace(/\s+/g, '').toLowerCase();
-// Only called while holding the persistent coordinator transaction.
 export function openCache(filename: string, vault: string): DatabaseSync {
   const db = new DatabaseSync(filename);
   try {
@@ -31,7 +30,6 @@ export function openCache(filename: string, vault: string): DatabaseSync {
     if (db.prepare('PRAGMA quick_check').get()!.quick_check !== 'ok') throw new Error('Corrupt cache.');
     const state = db.prepare('SELECT vault FROM state').all();
     if (state.length !== 1 || state[0]!.vault !== vault) throw new Error('Cache belongs to another vault.');
-    // Check FTS shadow data as well as ordinary SQLite pages.
     db.exec("INSERT INTO documents(documents) VALUES ('integrity-check')");
     return db;
   } catch (error) { db.close(); throw error; }

@@ -22,8 +22,6 @@ export async function serve(vault: Vault): Promise<void> {
     const server = new McpServer({ name: 'mdwiki', version }, { capabilities: { tools: {} } });
     for (const operation of ['list', 'tree', 'read', 'search', 'backlinks', 'write', 'append', 'reindex'] as const) {
       const schema = schemas[operation];
-      // Advertise the precise schema; validate in the shared operation so valid
-      // tool envelopes with bad arguments get our stable application envelope.
       const inputSchema = {
         '~standard': {
           version: 1 as const, vendor: 'mdwiki',
@@ -41,12 +39,10 @@ export async function serve(vault: Vault): Promise<void> {
     }
     return server;
   }, {
-    // JSON may escape each input byte as six characters; retain framing headroom.
     transport,
     onerror: () => { process.stderr.write('MCP_PROTOCOL_ERROR: Invalid stdio message.\n'); },
   });
 
-  // The SDK closes on stdin EOF; signals also release its transport listeners.
   let stopping = false;
   const stop = () => {
     if (stopping) return;

@@ -4,7 +4,6 @@ import { notePath } from './paths.js';
 
 export interface Occurrence { target: string; fragment: string; embed: boolean; offset: number; line: number; column: number; context: string }
 export interface LinkNote { path: string; aliases: string[] }
-// Parse Markdown only to identify excluded syntax; retain original offsets/spelling.
 export function parseLinks(content: string): Occurrence[] {
   if (!content.includes('[[')) return [];
   const text = content.replace(/^\uFEFF/, ' ');
@@ -29,7 +28,6 @@ export function parseLinks(content: string): Occurrence[] {
     } else if ('children' in node) for (const child of node.children) visit(child);
   };
   visit(fromMarkdown(body));
-  // Mask excluded ranges without changing offsets or joining separate text runs.
   let visible = ''; let cursor = 0;
   for (const [a, b] of excluded) { visible += body.slice(cursor, a) + ' '.repeat(b - a); cursor = b; }
   visible += body.slice(cursor);

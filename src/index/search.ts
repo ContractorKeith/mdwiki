@@ -20,8 +20,6 @@ export function compileQuery(query: string) {
       while (position < query.length && !/[\s"]/.test(query[position]!)) position++;
       text = query.slice(start, position);
     }
-    // unicode61 tokenizes punctuation as separators. Quote every clause so user
-    // operators, column names and SQL never become executable query syntax.
     if (!/[\p{L}\p{N}\p{Co}]/u.test(text)) {
       if (text.trim() && !phrase) continue;
       throw new AppError('VALIDATION_ERROR', 'Search phrases must contain searchable terms.');
@@ -60,7 +58,6 @@ export function searchCache(db: DatabaseSync, vault: string, input: SearchInput)
     next_cursor: rows.length > limit ? Buffer.from(JSON.stringify({ binding, offset: offset + limit })).toString('base64url') : null };
 }
 
-// A token may itself be very long; bound characters around the first match.
 function excerpt(marked: string) {
   const match = marked.indexOf('\uE000');
   const text = marked.replaceAll('\uE000', '').replaceAll('\uE001', '');

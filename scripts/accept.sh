@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Shared local/CI gate; npm ci is a separate prerequisite.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 node --input-type=module -e '
@@ -10,6 +9,7 @@ node --input-type=module -e '
 '
 npm run typecheck
 npm run lint
+npm run comments -- --check
 npm run build
 npm test
 npm run test:installed

@@ -68,7 +68,6 @@ test('content hashes skip unchanged FTS writes, detect restored-mtime edits and 
   assert.deepEqual(paths(result), ['a.md']);
   const cursor = result.data.next_cursor;
   const generation = result.data.generation;
-  // Reject accidental FTS reinsertion; an unchanged sync must succeed anyway.
   const db = new DatabaseSync(dbPath);
   db.exec("CREATE TRIGGER reject_reparse BEFORE INSERT ON notes BEGIN SELECT RAISE(ABORT, 'unchanged note reindexed'); END");
   assert.equal((await operate(selected, 'reindex', {})).data.unchanged, 2);
@@ -173,7 +172,6 @@ test('installed CLI and initialized MCP reconcile external edits, page, validate
   }
   assert.equal((await call('reindex', { full: 'yes' })).isError, true);
   assert.equal((await call('reindex', { full: true })).structuredContent.ok, true);
-  // Stop autonomous reconciliation before deliberately corrupting live data.
   peer.child.stdin.end(); assert.equal((await peer.closed).code, 0); peer.assertClean();
   await writeFile(dbPath, 'corrupt cache');
   const broken = await cli(['search', 'updatedtext'], 5);
@@ -188,7 +186,6 @@ test('installed CLI and initialized MCP reconcile external edits, page, validate
   peer.child.stdin.end(); assert.equal((await peer.closed).code, 0); peer.assertClean();
   let db = new DatabaseSync(dbPath); db.exec('PRAGMA user_version=999'); db.close();
   await cli(['reindex'], 5);
-  // Two real cooperating processes serialize full publication, including WAL cleanup.
   await Promise.all([cli(['reindex', '--full']), cli(['reindex', '--full'])]);
   assert.deepEqual(paths(await cli(['search', 'updatedtext'])), ['a.md']);
   await rm(dbPath); assert.equal((await cli(['reindex'])).data.added, 2);

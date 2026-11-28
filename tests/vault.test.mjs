@@ -64,7 +64,6 @@ test('listing and exact reads share policy including physical case/Unicode spell
   const { scratch, vault } = await fixture(t);
   await mkdir(join(vault, 'folder'));
   const names = ['A.md', 'a.MD', 'folder/hello world.md', 'é.md', 'e\u0301.md'];
-  // On insensitive filesystems retain only actual physical names, never guess aliases.
   for (const name of names) await writeFile(join(vault, name), '# ' + name);
   await mkdir(join(vault, '.hidden'));
   await writeFile(join(vault, '.hidden/note.md'), 'hidden');
@@ -93,7 +92,6 @@ test('listing and exact reads share policy including physical case/Unicode spell
 });
 
 test('list and tree refuse directories replaced after directory entries are captured', async (t) => {
-  // Controlled readdir boundaries reproduce replacement without timing or real data.
   for (const operation of [listNotes, treeNotes]) {
     for (const transition of ['before-descent', 'after-read', 'ancestor']) {
       const { scratch, vault } = await fixture(t);

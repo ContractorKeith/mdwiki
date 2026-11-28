@@ -17,7 +17,6 @@ export async function exists(path: string) {
     throw error;
   }
 }
-// Resolve normal ancestor symlinks only at the selected vault boundary.
 export async function vaultRoot(path: string) {
   try {
     const root = await realpath(resolve(path));
@@ -25,11 +24,8 @@ export async function vaultRoot(path: string) {
     return root;
   } catch { throw new AppError('NOT_FOUND', 'Vault must be an existing directory.', 3); }
 }
-// Metadata/cache paths must have no symlink components, including existing ancestors.
 export async function safeLocation(path: string) {
   let absolute = resolve(path);
-  // macOS exposes these system aliases above ordinary disposable temp roots.
-  // Only canonicalize the system ancestor, never a metadata/cache entry.
   if (process.platform === 'darwin') {
     for (const ancestor of ['/var', '/tmp']) {
       if (absolute.startsWith(ancestor + '/')) absolute = (await realpath(ancestor)) + absolute.slice(ancestor.length);
@@ -69,7 +65,6 @@ export async function readBounded(path: string, limit: number, validate?: () => 
       if (!bytesRead) break;
       length += bytesRead;
     }
-    // A growing file must never be returned as a truncated success.
     if (length > state.size || (await handle.stat()).size !== state.size) {
       throw new AppError('CONFLICT', 'File changed while reading; retry.', 4);
     }
@@ -81,7 +76,6 @@ export async function readBounded(path: string, limit: number, validate?: () => 
     return buffer.subarray(0, length);
   } finally { await handle.close(); }
 }
-// readdir requires physical spelling even on case/normalization-insensitive filesystems.
 export async function exactNote(root: string, path: unknown, cache: string) {
   notePath(path);
   let current = root;

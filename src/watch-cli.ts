@@ -30,6 +30,5 @@ export async function watchCli(vault: Vault, json: boolean) {
   process.stdout.once('close', () => { void stop('stdout closed', true); });
   process.stdout.on('error', () => { void stop('stdout closed', true); });
   process.stdin.resume();
-  // Recoverable startup failures are retried by the lifecycle, with diagnostics.
   await session.run().catch(() => {});
 }

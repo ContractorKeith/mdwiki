@@ -5,7 +5,6 @@ import { exists, readBounded, safeFile, safeLocation, vaultRoot } from './paths.
 
 export interface Selection { vault?: string; indexDir?: string; cwd?: string }
 export interface Vault { root: string; indexDir: string; identity: { dev: bigint; ino: bigint } }
-// Pin the physical root for this process; a pathname alone can be replaced.
 export async function validateVault(vault: Vault) {
   const state = await lstat(vault.root, { bigint: true }).catch(() => undefined);
   if (!state?.isDirectory() || state.dev !== vault.identity.dev || state.ino !== vault.identity.ino) {
@@ -41,7 +40,6 @@ async function bind(indexDir: string, root: string, readOnly = false) {
       await writeFile(binding, JSON.stringify({ schema_version: 1, vault: root, index_dir: indexDir }) + '\n', { flag: 'wx' });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-      // Another cooperating process may have bound the same new cache first.
       await bind(indexDir, root, true);
     }
   }
@@ -99,7 +97,6 @@ export async function initVault(selection: Selection) {
   return success({ vault: root, index_dir: indexDir });
 }
 
-// Bind only when a real indexed operation needs storage; previews never call this.
 export async function bindCache(vault: Vault) {
   await validateVault(vault);
   await bind(vault.indexDir, vault.root);

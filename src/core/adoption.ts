@@ -14,9 +14,6 @@ function parsed(content: string, path: string) {
   return { ...result, doc };
 }
 
-// Edit document nodes rather than round-tripping JSON (which rounds big integers).
-// YAML's serializer normalizes e.g. +001, 1e3 and quoted escapes; retain
-// original single-line scalar tokens. Collections/block strings keep YAML semantics.
 export function adopt(path: string, current: string | undefined, input: string, append: boolean, now: string) {
   const original = parsed(current ?? '', path);
   const supplied = append ? undefined : parsed(input, path);
@@ -42,7 +39,6 @@ export function adopt(path: string, current: string | undefined, input: string, 
   let body = supplied?.body ?? original.body;
   const newline = (current ?? input).includes('\r\n') ? '\r\n' : '\n';
   if (append) body += body && !body.endsWith('\n') && input ? newline + input : input;
-  // Body input follows the existing note's newline convention; no Markdown reflow.
   body = body.replace(/\r?\n/g, newline);
   if (!doc.has('title')) doc.set('title', firstHeading(body) ?? path.split('/').at(-1)!.replace(/\.md$/i, ''));
   if (!doc.has('created')) doc.set('created', now);
@@ -69,7 +65,6 @@ export function adopt(path: string, current: string | undefined, input: string, 
   try { yaml = doc.toString({ lineWidth: 0 }); }
   catch { throw new AppError('VALIDATION_ERROR', 'Cannot preserve YAML anchors after metadata merge.'); }
   const result = bom + '---' + newline + yaml.replace(/\r?\n/g, newline) + '---' + newline + body;
-  // Merging anchors can invalidate aliases; refuse rather than reinterpret them.
   const checked = parsed(result, path);
   for (const [key, value] of Object.entries(original.metadata)) {
     if (key !== 'updated' && !suppliedKeys.has(key)

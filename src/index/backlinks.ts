@@ -4,7 +4,6 @@ import type { Occurrence } from '../core/links.js';
 import { AppError } from '../output.js';
 
 export interface BacklinksInput { path: string; limit?: number | undefined; cursor?: string | undefined }
-// One bounded page spans matching occurrences and vault-wide unresolved links.
 export function backlinksCache(db: DatabaseSync, vault: string, input: BacklinksInput) {
   const limit = input.limit ?? 50;
   const generation = db.prepare('SELECT generation FROM state').get()!.generation as string;

@@ -1,4 +1,3 @@
-// Node-only initialized stdio client. Usage: node mcp-workflow.mjs /absolute/bin/mdwiki
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';

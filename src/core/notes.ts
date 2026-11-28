@@ -18,7 +18,6 @@ export async function scan(vault: Vault) {
   const notes: { path: string; size: number; mtime: string; ctime: string }[] = [];
   const folders: string[] = [];
   const directories = new Map<string, { dev: bigint; ino: bigint }>();
-  // Recheck the whole parent chain; Dirents describe an earlier observation.
   const validateDirectory = async (prefix: string) => {
     await validateVault(vault);
     let current = vault.root;
@@ -47,7 +46,6 @@ export async function scan(vault: Vault) {
         folders.push(path);
       } else if (entry.isFile() && /\.md$/i.test(path)) {
         try { notePath(path); } catch { continue; }
-        // Revalidate with the same policy used for reads.
         const state = await lstat(await exactNote(vault.root, path, vault.indexDir), { bigint: true });
         notes.push({ path, size: Number(state.size), mtime: state.mtimeNs.toString(), ctime: state.ctimeNs.toString() });
       }

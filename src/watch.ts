@@ -11,12 +11,9 @@ export interface WatchEvent {
 }
 interface Options {
   emit?: (event: WatchEvent) => void;
-  // Small deterministic fixtures can control notification and reconciliation clocks.
   attach?: typeof attach; interval?: number; debounce?: number;
 }
 
-// One lifecycle per process-selected vault. Index and mutation coordination remain
-// independent; this queue never holds a mutation lock while awaiting index work.
 export class WatchSession {
   private watcher: FSWatcher | undefined;
   private periodic: ReturnType<typeof setInterval> | undefined;
@@ -49,7 +46,6 @@ export class WatchSession {
     this.debounce = setTimeout(() => {
       this.debounce = undefined;
       this.background = true;
-      // run reports failures; keep at most one background pass queued.
       void this.reconcile({}, true).catch(() => {}).finally(() => {
         this.background = false;
         if (this.failures && !this.fatal) this.schedule(250 * 2 ** (this.failures - 1));
@@ -91,13 +87,12 @@ export class WatchSession {
   run(input: IndexInput = {}): ReturnType<typeof indexed> { return this.reconcile(input, false); }
 
   private reconcile(input: IndexInput, recover: boolean): ReturnType<typeof indexed> {
-    // A published write can enqueue index work before its OS notification arrives.
     this.revision++;
     const next = this.tail.catch(() => {}).then(async () => {
       if (this.stopped) throw new AppError('OPERATIONAL_ERROR', 'Watcher has stopped.', 5);
       if (this.fatal) throw this.fatal;
       try {
-        await this.activate(); // Attach before scanning, then repeat if notified during scan.
+        await this.activate();
         if (this.stopped) throw new AppError('OPERATIONAL_ERROR', 'Watcher has stopped.', 5);
         let result: Awaited<ReturnType<typeof indexed>>;
         let observed: number;
@@ -120,7 +115,6 @@ export class WatchSession {
         return result;
       } catch (error) {
         if (this.stopped) throw error;
-        // Invalid queries/cursors are caller errors, not lifecycle failures.
         if (error instanceof AppError && (error.code === 'VALIDATION_ERROR' || (error.code === 'NOT_FOUND' && input.backlinks))) throw error;
         const failure = errorResult(error).error;
         this.failures++;
@@ -143,7 +137,7 @@ export class WatchSession {
     this.stopped = true;
     this.resources();
     await this.tail.catch(() => {});
-    this.resources(); // Attachment may have completed after shutdown began.
+    this.resources();
     if (emit && !this.fatal) this.emit('stopped', { reason });
   }
 }
