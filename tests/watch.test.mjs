@@ -62,13 +62,17 @@ function handshake(t, description) {
   void promise.catch(() => {});
   return { promise, resolve };
 }
+const settling = new Set([5, 6, 11, 14, 26]);
+const uncommitted = error => error?.code === 'ERR_SQLITE_ERROR'
+  && (settling.has(error.errcode) || /no such table/.test(error.message));
 function committed(t, directory, query) {
   let watcher, timer;
   const db = new DatabaseSync(join(directory, 'index.sqlite'), { readOnly: true });
   const result = new Promise((resolve, reject) => {
+    const settle = (error) => { clearTimeout(timer); watcher?.close(); if (error) reject(error); else resolve(); };
     const check = () => {
-      try { if (query(db)) { clearTimeout(timer); watcher?.close(); resolve(); } }
-      catch { return; }
+      try { if (query(db)) settle(); }
+      catch (error) { if (!uncommitted(error)) settle(error); }
     };
     watcher = watch(directory, check);
     timer = setTimeout(() => { watcher.close(); reject(new Error('expected cache commit not observed')); }, 6000);
@@ -509,4 +513,14 @@ test('two back-to-back replacements during a read still index the settled note',
     assert.deepEqual(result.data.entries.map(e => e.path), ['a.md']);
     assert.equal(result.degraded, false);
   } finally { mock.mock.restore(); syncBuiltinESMExports(); }
+});
+
+test('cache commit poller fails fast on unexpected query errors', async t => {
+  const { scope, indexDir, selected } = await fixture(t);
+  const { indexed } = await import(pathToFileURL(join(core, 'index/cache.js')));
+  await indexed(selected);
+  const started = Date.now();
+  await assert.rejects(committed(scope, indexDir, db => db.prepare('SELEC 1').get()), /syntax error/);
+  await assert.rejects(committed(scope, indexDir, () => { throw new TypeError('broken query'); }), /broken query/);
+  assert.ok(Date.now() - started < 2000);
 });
