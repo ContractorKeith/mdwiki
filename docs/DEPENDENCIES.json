@@ -33,7 +33,7 @@
     },
     {
       "path": "node_modules/@eslint/config-array",
-      "version": "0.23.5",
+      "version": "0.23.7",
       "development": true,
       "license": "Apache-2.0"
     },
@@ -96,6 +96,12 @@
       "version": "0.4.3",
       "development": true,
       "license": "Apache-2.0"
+    },
+    {
+      "path": "node_modules/@isaacs/nonrecursive-glob-match",
+      "version": "1.1.0",
+      "development": true,
+      "license": "BlueOak-1.0.0"
     },
     {
       "path": "node_modules/@keyv/bigmap",
@@ -171,67 +177,67 @@
     },
     {
       "path": "node_modules/@typescript-eslint/eslint-plugin",
-      "version": "8.72.1",
+      "version": "8.74.0",
       "development": true,
       "license": "MIT"
     },
     {
       "path": "node_modules/@typescript-eslint/eslint-plugin/node_modules/ignore",
-      "version": "7.0.14",
+      "version": "7.0.17",
       "development": true,
       "license": "MIT"
     },
     {
       "path": "node_modules/@typescript-eslint/parser",
-      "version": "8.72.1",
+      "version": "8.74.0",
       "development": true,
       "license": "MIT"
     },
     {
       "path": "node_modules/@typescript-eslint/project-service",
-      "version": "8.72.1",
+      "version": "8.74.0",
       "development": true,
       "license": "MIT"
     },
     {
       "path": "node_modules/@typescript-eslint/scope-manager",
-      "version": "8.72.1",
+      "version": "8.74.0",
       "development": true,
       "license": "MIT"
     },
     {
       "path": "node_modules/@typescript-eslint/tsconfig-utils",
-      "version": "8.72.1",
+      "version": "8.74.0",
       "development": true,
       "license": "MIT"
     },
     {
       "path": "node_modules/@typescript-eslint/type-utils",
-      "version": "8.72.1",
+      "version": "8.74.0",
       "development": true,
       "license": "MIT"
     },
     {
       "path": "node_modules/@typescript-eslint/types",
-      "version": "8.72.1",
+      "version": "8.74.0",
       "development": true,
       "license": "MIT"
     },
     {
       "path": "node_modules/@typescript-eslint/typescript-estree",
-      "version": "8.72.1",
+      "version": "8.74.0",
       "development": true,
       "license": "MIT"
     },
     {
       "path": "node_modules/@typescript-eslint/utils",
-      "version": "8.72.1",
+      "version": "8.74.0",
       "development": true,
       "license": "MIT"
     },
     {
       "path": "node_modules/@typescript-eslint/visitor-keys",
-      "version": "8.72.1",
+      "version": "8.74.0",
       "development": true,
       "license": "MIT"
     },
@@ -279,7 +285,7 @@
     },
     {
       "path": "node_modules/cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.2",
       "development": true,
       "license": "MIT"
     },
@@ -321,7 +327,7 @@
     },
     {
       "path": "node_modules/eslint",
-      "version": "10.14.0",
+      "version": "10.15.0",
       "development": true,
       "license": "MIT"
     },
@@ -639,7 +645,7 @@
     },
     {
       "path": "node_modules/minimatch",
-      "version": "10.2.6",
+      "version": "11.0.10",
       "development": true,
       "license": "BlueOak-1.0.0"
     },
@@ -717,7 +723,7 @@
     },
     {
       "path": "node_modules/semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "development": true,
       "license": "ISC"
     },
@@ -759,7 +765,7 @@
     },
     {
       "path": "node_modules/typescript-eslint",
-      "version": "8.72.1",
+      "version": "8.74.0",
       "development": true,
       "license": "MIT"
     },
